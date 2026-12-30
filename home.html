@@ -35,9 +35,7 @@
         <h1 id="intro-title">Hej! I'm lite</h1>
 
         <p class="intro__description">
-          I'm a developer based in London, England. I specialize in customer
-          support and multiple other areas of work. I'm currently interested in
-          working with groups. I have been in the industry for 3 years.
+          Hello! I'm lite I am a developer and designer based in england I love british rail and buses and thats pretty much it I've been in the ro-industry for around 3 years.
         </p>
       </section>
     </main>
@@ -102,6 +100,79 @@
               <option value="DND">Dundee</option>
               <option value="LBG">London Bridge</option>
               <option value="SRA">Stratford</option>
+              <option value="DON">Doncaster</option>
+              <option value="DUR">Durham</option>
+              <option value="PRE">Preston</option>
+              <option value="STO">Stoke-on-Trent</option>
+              <option value="DER">Derby</option>
+              <option value="WOV">Wolverhampton</option>
+              <option value="WRE">Wrexham General</option>
+              <option value="SWA">Swansea</option>
+              <option value="LAN">Lancaster</option>
+              <option value="CNM">Cheltenham Spa</option>
+              <option value="SWI">Swindon</option>
+              <option value="HAY">Hayes &amp; Harlington</option>
+              <option value="IPS">Ipswich</option>
+              <option value="NRW">Norwich</option>
+              <option value="GRB">Great Yarmouth</option>
+              <option value="KET">Kettering</option>
+              <option value="BAN">Banbury</option>
+              <option value="GCR">Gatwick Airport</option>
+              <option value="LUOXC">Oxford Circus Underground</option>
+              <option value="LUPCC">Piccadilly Circus Underground</option>
+              <option value="LUKSX">King's Cross St Pancras Underground</option>
+              <option value="LUWST">Westminster Underground</option>
+              <option value="LUWLO">Waterloo Underground</option>
+              <option value="LUWTA">Walthamstow Central Underground</option>
+              <option value="LUHPC">Hammersmith Underground</option>
+              <option value="LUFYR">Finsbury Park Underground</option>
+              <option value="LUCAM">Camden Town Underground</option>
+              <option value="LUBNK">Bank Underground</option>
+              <option value="LULBG">London Bridge Underground</option>
+              <option value="LUVIC">Victoria Underground</option>
+              <option value="LUSTR">Stratford Underground</option>
+              <option value="BTH">Bath Spa</option>
+              <option value="BPN">Blackpool North</option>
+              <option value="BLK">Blackpool South</option>
+              <option value="BON">Bolton</option>
+              <option value="BDI">Bradford Interchange</option>
+              <option value="BDQ">Bradford Forster Square</option>
+              <option value="BYM">Burnley Manchester Road</option>
+              <option value="CTR">Chester</option>
+              <option value="CRE">Crewe</option>
+              <option value="CHD">Chesterfield</option>
+              <option value="COL">Colchester</option>
+              <option value="DVP">Dover Priory</option>
+              <option value="EBN">Eastbourne</option>
+              <option value="HFD">Hereford</option>
+              <option value="HUD">Huddersfield</option>
+              <option value="ILK">Ilkley</option>
+              <option value="KEI">Keighley</option>
+              <option value="LCN">Lincoln Central</option>
+              <option value="LUT">Luton</option>
+              <option value="MKC">Milton Keynes Central</option>
+              <option value="NWP">Newport</option>
+              <option value="NMP">Northampton</option>
+              <option value="RED">Redhill</option>
+              <option value="RUG">Rugby</option>
+              <option value="RCD">Rochdale</option>
+              <option value="RMC">Rotherham Central</option>
+              <option value="SFD">Salford Central</option>
+              <option value="SLB">Salisbury</option>
+              <option value="SHR">Shrewsbury</option>
+              <option value="SOC">Southend Central</option>
+              <option value="SOP">Southport</option>
+              <option value="SAC">St Albans City</option>
+              <option value="TAU">Taunton</option>
+              <option value="TFC">Telford Central</option>
+              <option value="TBW">Tunbridge Wells</option>
+              <option value="WBQ">Warrington Bank Quay</option>
+              <option value="WFJ">Watford Junction</option>
+              <option value="WSM">Weston-super-Mare</option>
+              <option value="WIN">Winchester</option>
+              <option value="WNC">Windsor &amp; Eton Central</option>
+              <option value="WOK">Woking</option>
+              <option value="WRH">Worthing</option>
             </select>
             <button id="refresh-trains" type="button" aria-label="Refresh departures">
               Refresh
@@ -286,7 +357,38 @@
           INV: "Inverness",
           DND: "Dundee",
           LBG: "London Bridge",
-          SRA: "Stratford"
+          SRA: "Stratford",
+          DON: "Doncaster",
+          DUR: "Durham",
+          PRE: "Preston",
+          STO: "Stoke-on-Trent",
+          DER: "Derby",
+          WOV: "Wolverhampton",
+          WRE: "Wrexham General",
+          SWA: "Swansea",
+          LAN: "Lancaster",
+          CNM: "Cheltenham Spa",
+          SWI: "Swindon",
+          HAY: "Hayes & Harlington",
+          IPS: "Ipswich",
+          NRW: "Norwich",
+          GRB: "Great Yarmouth",
+          KET: "Kettering",
+          BAN: "Banbury",
+          GCR: "Gatwick Airport",
+          LUOXC: "Oxford Circus",
+          LUPCC: "Piccadilly Circus",
+          LUKSX: "King's Cross St Pancras",
+          LUWST: "Westminster",
+          LUWLO: "Waterloo",
+          LUWTA: "Walthamstow Central",
+          LUHPC: "Hammersmith",
+          LUFYR: "Finsbury Park",
+          LUCAM: "Camden Town",
+          LUBNK: "Bank",
+          LULBG: "London Bridge",
+          LUVIC: "Victoria",
+          LUSTR: "Stratford"
         };
 
         const fallbackData = {
@@ -385,7 +487,7 @@
               inner.style.removeProperty("--ticker-distance");
               const text = inner.textContent || "";
               inner.dataset.repeat = text;
-              if (detail && inner.scrollWidth > detail.clientWidth + 2) {
+              if (detail) {
                 const leaveDistance = -(inner.scrollWidth + 12);
                 const returnDistance = detail.clientWidth + 12;
                 inner.style.setProperty("--ticker-leave-distance", `${leaveDistance}px`);
@@ -481,7 +583,7 @@
 
         async function loadDepartures() {
           const crs = stationSelect.value;
-          stationName.textContent = stations[crs];
+          stationName.textContent = stations[crs] || crs;
           secondsUntilRefresh = 60;
           updateClock();
           refreshButton.disabled = true;
@@ -502,7 +604,14 @@
             const response = await fetch(url, { headers: { Accept: "application/json" } });
             if (!response.ok) throw new Error(`Feed returned ${response.status}`);
             const data = await response.json();
-            if (data.station) stationName.textContent = data.station;
+            if (
+              data.station &&
+              data.source !== "generated demo"
+            ) {
+              stationName.textContent = data.station;
+            } else {
+              stationName.textContent = stations[crs] || crs;
+            }
             const services = Array.isArray(data) ? data : normaliseHuxley(data);
             if (
               (data.source === "realtime trains" || data.source === "realtime trains cached") &&
@@ -549,6 +658,8 @@
             }
             source.textContent = data.source === "realtime trains"
               ? "Live departures - Realtime Trains"
+              : data.source === "london underground"
+                ? "Live departures - London Underground"
               : data.source === "licensed upstream"
                 ? "Live departures - provided by the configured licensed data source"
               : data.source === "generated demo"

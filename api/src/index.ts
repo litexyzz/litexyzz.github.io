@@ -18,6 +18,22 @@ function findRttToken(env: Env): string | null {
   return null;
 }
 
+const undergroundStations: Record<string, { name: string; naptanId: string }> = {
+  LUOXC: { name: "Oxford Circus", naptanId: "940GZZLUOXC" },
+  LUPCC: { name: "Piccadilly Circus", naptanId: "940GZZLUPCC" },
+  LUKSX: { name: "King's Cross St Pancras", naptanId: "940GZZLUKSX" },
+  LUWST: { name: "Westminster", naptanId: "940GZZLUWST" },
+  LUWLO: { name: "Waterloo", naptanId: "940GZZLUWLO" },
+  LUWTA: { name: "Walthamstow Central", naptanId: "940GZZLUWWL" },
+  LUHPC: { name: "Hammersmith", naptanId: "940GZZLUHPC" },
+  LUFYR: { name: "Finsbury Park", naptanId: "940GZZLUFYR" },
+  LUCAM: { name: "Camden Town", naptanId: "940GZZLUCTN" },
+  LUBNK: { name: "Bank", naptanId: "940GZZLUBNK" },
+  LULBG: { name: "London Bridge", naptanId: "940GZZLULNB" },
+  LUVIC: { name: "Victoria", naptanId: "940GZZLUVIC" },
+  LUSTR: { name: "Stratford", naptanId: "940GZZLUSTR" }
+};
+
 type Departure = {
   std: string;
   destination: string;
@@ -126,7 +142,7 @@ function json(body: unknown, status = 200, extraHeaders: HeadersInit = {}): Resp
 }
 
 function getCrs(pathname: string): string {
-  const match = pathname.match(/\/(?:api\/)?departures\/([A-Za-z]{3})\/?$/i);
+  const match = pathname.match(/\/(?:api\/)?departures\/([A-Za-z0-9_-]+)\/?$/i);
   return match ? match[1].toUpperCase() : "";
 }
 
@@ -215,7 +231,42 @@ function formatRttTime(value: unknown): string {
   });
 }
 
-function normaliseRtt(data: unknown): Departure[] {
+function normaliseUnderground(data: unknown): Departure[] {
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((item: any) => typeof item.expectedArrival === "string")
+    .sort((a: any, b: any) => {
+      return new Date(a.expectedArrival).getTime() - new Date(b.expectedArrival).getTime();
+    })
+    .slice(0, 5)
+    .map((item: any) => {
+      const arrival = new Date(item.expectedArrival);
+      const minutes = Number.isFinite(item.timeToStation)
+        ? Math.ceil(item.timeToStation / 60)
+        : null;
+      return {
+        std: Number.isNaN(arrival.getTime())
+          ? "----"
+          : arrival.toLocaleTimeString("en-GB", {
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+              timeZone: "Europe/London"
+            }),
+        destination: item.destinationName
+          ? item.destinationName.replace(/ Underground Station$/i, "")
+          : "Unknown destination",
+        platform: item.platformName
+          ? item.platformName.replace(/^.*Platform\s*/i, "Platform ")
+          : "-",
+        status: minutes !== null && minutes <= 1 ? "Due" : "On time",
+        coaches: null,
+        operator: item.lineName ? `${item.lineName} line` : "London Underground"
+      };
+    });
+}
+
+function normaliseRtt(data: unknown, stationName?: string): Departure[] {
   if (!data || typeof data !== "object") return [];
   const record = data as Record<string, any>;
   if (!Array.isArray(record.services)) return [];
@@ -223,7 +274,25 @@ function normaliseRtt(data: unknown): Departure[] {
   return record.services
     .filter((service: any) => {
       const temporal = service.temporalData || {};
-      return temporal.departure && temporal.displayAs !== "PASS";
+      const departure = temporal.departure || {};
+      if (!departure || temporal.displayAs === "PASS") return false;
+
+      const destinations = Array.isArray(service.destination)
+        ? service.destination
+        : [];
+      const destinationName =
+        destinations
+          .map((item: any) => item.location?.description)
+          .find((value: unknown): value is string => typeof value === "string");
+      if (
+        stationName &&
+        destinationName &&
+        destinationName.toLowerCase() === stationName.toLowerCase()
+      ) {
+        return false;
+      }
+
+      return true;
     })
     .slice(0, 5)
     .map((service: any) => {
@@ -237,6 +306,10 @@ function normaliseRtt(data: unknown): Departure[] {
     const lateness =
       departure.realtimeAdvertisedLateness ??
       departure.realtimeInternalLateness;
+    const departureStatus =
+      departure.status ||
+      temporal.status ||
+      null;
     const departureCancelled =
       departure.isCancelled === true ||
       temporal.isCancelled === true ||
@@ -269,7 +342,7 @@ function normaliseRtt(data: unknown): Departure[] {
     if (departureCancelled) {
       status = "Cancelled";
     } else if (typeof lateness === "number" && lateness > 0) {
-      status = `Delayed ${lateness}`;
+      status = "Delayed";
     } else if (departure.realtimeForecast && departure.scheduleAdvertised) {
       const forecast = new Date(departure.realtimeForecast).getTime();
       const schedule = new Date(departure.scheduleAdvertised).getTime();
@@ -278,12 +351,24 @@ function normaliseRtt(data: unknown): Departure[] {
         Number.isFinite(schedule) &&
         forecast > schedule
       ) {
-        status = `Delayed ${Math.max(1, Math.round((forecast - schedule) / 60000))}`;
+        status = "Delayed";
       }
+    } else if (
+      departure.realtimeActual ||
+      departureStatus === "DEPARTING" ||
+      temporal.status === "DEPARTING"
+    ) {
+      status = "Departed";
     }
 
     return {
-      std: formatRttTime(advertised),
+      std: formatRttTime(
+        advertised ||
+        departure.realtimeForecast ||
+        departure.realtimeActual ||
+        departure.scheduleAdvertised ||
+        departure.scheduleInternal
+      ),
       destination,
       platform: plannedPlatform ? String(plannedPlatform) : "-",
       status,
@@ -318,11 +403,54 @@ export default {
       return json({ error: "Station CRS code required" }, 400);
     }
     const cacheKey = new Request(`https://train-cache.local/departures/${crs}`);
+    const underground = undergroundStations[crs];
+    if (underground) {
+      try {
+        const tflResponse = await fetch(
+          `https://api.tfl.gov.uk/StopPoint/${encodeURIComponent(underground.naptanId)}/Arrivals`,
+          { headers: { Accept: "application/json" }, cf: { cacheTtl: 20 } } as RequestInit
+        );
+        if (tflResponse.ok) {
+          const data = await tflResponse.json();
+          const services = normaliseUnderground(data);
+          if (services.length) {
+            const liveResponse = {
+              station: underground.name,
+              crs,
+              source: "london underground",
+              rttStatus: "TfL live feed",
+              updatedAt: new Date().toISOString(),
+              services
+            };
+            try {
+              await caches.default.put(
+                cacheKey,
+                new Response(JSON.stringify(liveResponse), {
+                  headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=20" }
+                })
+              );
+            } catch {
+              // Cache is an optional optimization.
+            }
+            return json(liveResponse);
+          }
+        }
+      } catch {
+        // Generated data remains available if TfL is temporarily unavailable.
+      }
+    }
+
     try {
       const cachedResponse = await caches.default.match(cacheKey);
       if (cachedResponse) {
         const cachedBody = await cachedResponse.json();
-        return json(cachedBody, 200, { "Cache-Control": "public, max-age=30" });
+        if (
+          cachedBody &&
+          typeof cachedBody === "object" &&
+          (cachedBody as Record<string, unknown>).source !== "generated demo"
+        ) {
+          return json(cachedBody, 200, { "Cache-Control": "public, max-age=30" });
+        }
       }
     } catch {
       // Cache is an optional optimization.
@@ -367,12 +495,12 @@ export default {
         rttStatus = `${rttStatus}; location HTTP ${upstream.status}`;
         if (upstream.ok) {
           const data = await upstream.json();
-          const services = normaliseRtt(data);
-          if (services.length) {
-            const liveStationName =
+          const liveStationName =
               (data as Record<string, any>)?.query?.location?.description ||
               stations[crs]?.name ||
               crs;
+          const services = normaliseRtt(data, liveStationName);
+          if (services.length) {
             const liveResponse = {
               station: liveStationName,
               crs,
