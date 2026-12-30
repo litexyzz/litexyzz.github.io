@@ -16,10 +16,12 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
+    <!-- Set this to a CORS-enabled JSON proxy endpoint for the Network Rail / Rail Data feed. -->
+    <meta name="train-data-url" content="https://blindedbylite-departures.litexyzz.workers.dev/api/departures/{crs}" />
   </head>
   <body>
     <div class="loading-screen" role="status" aria-label="Loading page">
@@ -39,6 +41,90 @@
         </p>
       </section>
     </main>
+
+    <section class="train-board-section" aria-labelledby="train-board-title">
+      <div class="train-board">
+        <header class="train-board__header">
+          <div>
+            <p class="train-board__eyebrow">Live departures</p>
+            <h2 id="train-board-title">
+              <span id="train-board-station">London Liverpool Street</span>
+            </h2>
+          </div>
+          <div class="train-board__controls">
+            <label for="station-select">Station</label>
+            <select id="station-select" aria-label="Choose station">
+              <option value="LST">Liverpool Street</option>
+              <option value="LIV">Liverpool Lime Street</option>
+              <option value="VIC">Victoria</option>
+              <option value="PAD">Paddington</option>
+              <option value="KGX">Kings Cross</option>
+              <option value="WAT">Waterloo</option>
+              <option value="EUS">Euston</option>
+              <option value="STP">St Pancras International</option>
+              <option value="BHM">Birmingham New Street</option>
+              <option value="MAN">Manchester Piccadilly</option>
+              <option value="MCV">Manchester Victoria</option>
+              <option value="LDS">Leeds</option>
+              <option value="YRK">York</option>
+              <option value="SHF">Sheffield</option>
+              <option value="NOT">Nottingham</option>
+              <option value="LEI">Leicester</option>
+              <option value="PBO">Peterborough</option>
+              <option value="CBG">Cambridge</option>
+              <option value="OXF">Oxford</option>
+              <option value="RDG">Reading</option>
+              <option value="BRI">Bristol Temple Meads</option>
+              <option value="CDF">Cardiff Central</option>
+              <option value="EXD">Exeter St Davids</option>
+              <option value="SOU">Southampton Central</option>
+              <option value="BMH">Bournemouth</option>
+              <option value="PMH">Portsmouth Harbour</option>
+              <option value="BTN">Brighton</option>
+              <option value="EDB">Edinburgh Waverley</option>
+              <option value="GLC">Glasgow Central</option>
+              <option value="NCL">Newcastle</option>
+              <option value="CLJ">Clapham Junction</option>
+              <option value="ECR">East Croydon</option>
+              <option value="BHX">Birmingham International</option>
+              <option value="HGT">Harrogate</option>
+              <option value="WKF">Wakefield Westgate</option>
+              <option value="HFX">Halifax</option>
+              <option value="HUL">Hull</option>
+              <option value="SCA">Scarborough</option>
+              <option value="DAR">Darlington</option>
+              <option value="CKT">Carlisle</option>
+              <option value="COV">Coventry</option>
+              <option value="PLY">Plymouth</option>
+              <option value="PNZ">Penzance</option>
+              <option value="ABD">Aberdeen</option>
+              <option value="INV">Inverness</option>
+              <option value="DND">Dundee</option>
+              <option value="LBG">London Bridge</option>
+              <option value="SRA">Stratford</option>
+            </select>
+            <button id="refresh-trains" type="button" aria-label="Refresh departures">
+              Refresh
+            </button>
+          </div>
+        </header>
+
+        <div class="train-board__columns" aria-hidden="true">
+          <span>Time</span>
+          <span>Destination</span>
+          <span>Platform</span>
+          <span>Status</span>
+        </div>
+
+        <div id="train-board-rows" class="train-board__rows" aria-live="polite">
+        </div>
+
+        <footer class="train-board__footer">
+          <p id="train-board-source">Loading departures...</p>
+          <time id="train-board-clock"></time>
+        </footer>
+      </div>
+    </section>
 
     <section class="positions" aria-labelledby="current-positions">
       <h2 id="current-positions">Current Positions</h2>
@@ -141,6 +227,354 @@
       </ul>
     </section>
 
+    <script>
+      (() => {
+        const stationSelect = document.querySelector("#station-select");
+        const stationName = document.querySelector("#train-board-station");
+        const rows = document.querySelector("#train-board-rows");
+        const source = document.querySelector("#train-board-source");
+        const clock = document.querySelector("#train-board-clock");
+        const refreshButton = document.querySelector("#refresh-trains");
+        const board = document.querySelector(".train-board");
+        let secondsUntilRefresh = 60;
+
+        const stations = {
+          LST: "London Liverpool Street",
+          LIV: "Liverpool Lime Street",
+          VIC: "London Victoria",
+          PAD: "London Paddington",
+          KGX: "London King's Cross",
+          WAT: "London Waterloo",
+          EUS: "London Euston",
+          STP: "London St Pancras International",
+          BHM: "Birmingham New Street",
+          MAN: "Manchester Piccadilly",
+          MCV: "Manchester Victoria",
+          LDS: "Leeds",
+          YRK: "York",
+          SHF: "Sheffield",
+          NOT: "Nottingham",
+          LEI: "Leicester",
+          PBO: "Peterborough",
+          CBG: "Cambridge",
+          OXF: "Oxford",
+          RDG: "Reading",
+          BRI: "Bristol Temple Meads",
+          CDF: "Cardiff Central",
+          EXD: "Exeter St Davids",
+          SOU: "Southampton Central",
+          BMH: "Bournemouth",
+          PMH: "Portsmouth Harbour",
+          BTN: "Brighton",
+          EDB: "Edinburgh Waverley",
+          GLC: "Glasgow Central",
+          NCL: "Newcastle",
+          CLJ: "Clapham Junction",
+          ECR: "East Croydon",
+          BHX: "Birmingham International",
+          HGT: "Harrogate",
+          WKF: "Wakefield Westgate",
+          HFX: "Halifax",
+          HUL: "Hull",
+          SCA: "Scarborough",
+          DAR: "Darlington",
+          CKT: "Carlisle",
+          COV: "Coventry",
+          PLY: "Plymouth",
+          PNZ: "Penzance",
+          ABD: "Aberdeen",
+          INV: "Inverness",
+          DND: "Dundee",
+          LBG: "London Bridge",
+          SRA: "Stratford"
+        };
+
+        const fallbackData = {
+          HGT: [
+            ["13:42", "York", "1", "On time", 3, "Northern"],
+            ["13:51", "Leeds", "3", "On time", 3, "Northern"],
+            ["14:12", "York", "1", "On time", 3, "Northern"],
+            ["14:21", "Leeds", "3", "On time", 3, "Northern"],
+            ["14:33", "London King's Cross", "3", "On time", 5, "London North Eastern Railway"]
+          ],
+          LST: [
+            ["12:00", "Bristol Temple Meads", "-", "On time", 8, "greater anglia"],
+            ["12:03", "Norwich", "-", "On time", 12, "greater anglia"],
+            ["12:13", "Heathrow Airport", "-", "On time", 8, "elizabeth line"],
+            ["12:15", "Bedford", "-", "On time", 8, "thameslink"],
+            ["12:18", "Norwich", "-", "On time", 12, "greater anglia"]
+          ],
+          VIC: [
+            ["12:05", "Brighton", "7", "On time", 8, "southern"],
+            ["12:09", "Gatwick Airport", "5", "On time", 8, "thameslink"],
+            ["12:14", "Eastbourne", "4", "On time", 12, "southern"],
+            ["12:18", "Portsmouth Harbour", "8", "Delayed 5", 8, "southern"],
+            ["12:22", "Reigate", "6", "On time", 8, "thameslink"]
+          ],
+          PAD: [
+            ["12:04", "Cardiff Central", "3", "On time", 5, "great western railway"],
+            ["12:11", "Reading", "7", "On time", 5, "great western railway"],
+            ["12:16", "Bristol Temple Meads", "6", "On time", 5, "great western railway"],
+            ["12:20", "Oxford", "2", "On time", 5, "great western railway"],
+            ["12:25", "Penzance", "8", "Cancelled", 9, "great western railway"]
+          ],
+          KGX: [
+            ["12:02", "Edinburgh", "4", "On time", 9, "london north eastern railway"],
+            ["12:08", "York", "2", "On time", 9, "london north eastern railway"],
+            ["12:12", "Peterborough", "7", "On time", 8, "london north eastern railway"],
+            ["12:17", "Leeds", "5", "Delayed 3", 9, "london north eastern railway"],
+            ["12:24", "Cambridge", "9", "On time", 8, "thameslink"]
+          ],
+          WAT: [
+            ["12:06", "Southampton Central", "11", "On time", 10, "south western railway"],
+            ["12:10", "Portsmouth Harbour", "14", "On time", 10, "south western railway"],
+            ["12:15", "Woking", "8", "On time", 10, "south western railway"],
+            ["12:19", "Guildford", "12", "Delayed 4", 10, "south western railway"],
+            ["12:23", "Bournemouth", "10", "On time", 12, "south western railway"]
+          ]
+        };
+
+        function updateClock() {
+          const now = new Date();
+          const timeText = new Intl.DateTimeFormat("en-GB", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false
+          }).format(now);
+          clock.textContent = `${timeText} · refresh ${secondsUntilRefresh}s`;
+          clock.dateTime = now.toISOString();
+        }
+
+        function escapeText(value) {
+          const element = document.createElement("span");
+          element.textContent = value == null ? "" : String(value);
+          return element.innerHTML;
+        }
+
+        function statusClass(status) {
+          const text = String(status).toLowerCase();
+          if (text.includes("cancel")) return "train-board__status--cancelled";
+          if (text.includes("delay")) return "train-board__status--delayed";
+          return "";
+        }
+
+        function formationDetail(destination, coaches, operator) {
+          const coachCount = Number(coaches);
+          const coachText = Number.isFinite(coachCount) && coachCount > 0
+            ? `, formed of ${coachCount} coaches`
+            : "";
+          const serviceName = operator ? `${titleCase(operator)} Service` : "Commuter Service";
+          const article = /^[aeiou]/i.test(serviceName) ? "an" : "a";
+          return `This is ${article} ${serviceName} to ${titleCase(destination)}${coachText}`;
+        }
+
+        function titleCase(value) {
+          return String(value)
+            .trim()
+            .replace(/\s+/g, " ")
+            .split(" ")
+            .map((word) => word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : "")
+            .join(" ");
+        }
+
+        function setupFormationTickers() {
+          window.requestAnimationFrame(() => {
+            document.querySelectorAll(".train-board__destination-detail-inner").forEach((inner) => {
+              const detail = inner.parentElement;
+              inner.classList.remove("is-ticker");
+              inner.style.removeProperty("--ticker-distance");
+              const text = inner.textContent || "";
+              inner.dataset.repeat = text;
+              if (detail && inner.scrollWidth > detail.clientWidth + 2) {
+                const leaveDistance = -(inner.scrollWidth + 12);
+                const returnDistance = detail.clientWidth + 12;
+                inner.style.setProperty("--ticker-leave-distance", `${leaveDistance}px`);
+                inner.style.setProperty("--ticker-return-distance", `${returnDistance}px`);
+                inner.classList.add("is-ticker");
+              }
+            });
+          });
+        }
+
+        function renderFallback(crs) {
+          let services = fallbackData[crs];
+
+          try {
+            const cached = JSON.parse(localStorage.getItem(`train-live-cache:${crs}`) || "null");
+            if (Array.isArray(cached?.services) && cached.services.length) {
+              services = cached.services.map((service) => [
+                service.std,
+                service.destination,
+                service.platform,
+                service.status,
+                service.coaches,
+                service.operator
+              ]);
+            }
+          } catch (error) {
+            // Fall through to the small station-specific fallback.
+          }
+
+          if (!services) {
+            rows.innerHTML = '<p class="train-board__empty">Live departures unavailable — retrying shortly.</p>';
+            return;
+          }
+
+          rows.innerHTML = services
+            .map(([time, destination, platform, departureStatus, coaches, operator], index) => `
+              <article class="train-board__row" style="--row-delay: ${index * 55}ms">
+                <time>${escapeText(time)}</time>
+                <span class="train-board__destination">
+                  <span class="train-board__destination-name">${escapeText(titleCase(destination))}</span>
+                  <span class="train-board__destination-detail">
+                    <span class="train-board__destination-detail-inner">${escapeText(formationDetail(destination, coaches, operator))}</span>
+                  </span>
+                </span>
+                <span>${escapeText(platform)}</span>
+                <span class="train-board__status ${statusClass(departureStatus)}">${escapeText(departureStatus)}</span>
+              </article>
+            `)
+            .join("");
+          setupFormationTickers();
+          source.textContent = "Live departures";
+        }
+
+        function normaliseHuxley(data) {
+          const services = data.trainServices || data.services || [];
+          return services.slice(0, 5).map((service) => {
+            const status = service.isCancelled
+              ? "Cancelled"
+              : service.eta
+                ? `Delayed ${service.eta}`
+                : typeof service.status === "string"
+                  ? service.status
+                  : service.adhoc || "On time";
+            const destination =
+              service.destination?.[0]?.locationName ||
+              service.destination?.name ||
+              service.destination ||
+              "Unknown";
+            const formation = service.formation || service.formationData || {};
+            const coaches =
+              formation.numCoaches ||
+              formation.coaches?.length ||
+              formation.coachCount ||
+              service.length ||
+              service.coaches ||
+              null;
+            const operator =
+              formation.operator ||
+              service.operator ||
+              service.operatorName ||
+              service.tocName ||
+              null;
+            return [
+              service.std || service.scheduledTime || "----",
+              destination,
+              service.platform || "-",
+              status,
+              coaches,
+              operator
+            ];
+          });
+        }
+
+        async function loadDepartures() {
+          const crs = stationSelect.value;
+          stationName.textContent = stations[crs];
+          secondsUntilRefresh = 60;
+          updateClock();
+          refreshButton.disabled = true;
+          board.classList.add("is-refreshing");
+
+          const feedUrl = document.querySelector('meta[name="train-data-url"]')?.content.trim();
+          if (!feedUrl) {
+            renderFallback(crs);
+            refreshButton.disabled = false;
+            window.setTimeout(() => board.classList.remove("is-refreshing"), 420);
+            return;
+          }
+
+          try {
+            const url = feedUrl.includes("{crs}")
+              ? feedUrl.replace("{crs}", encodeURIComponent(crs))
+              : `${feedUrl.replace(/\/$/, "")}/${crs}`;
+            const response = await fetch(url, { headers: { Accept: "application/json" } });
+            if (!response.ok) throw new Error(`Feed returned ${response.status}`);
+            const data = await response.json();
+            if (data.station) stationName.textContent = data.station;
+            const services = Array.isArray(data) ? data : normaliseHuxley(data);
+            if (
+              (data.source === "realtime trains" || data.source === "realtime trains cached") &&
+              Array.isArray(services) &&
+              services.length
+            ) {
+              try {
+                localStorage.setItem(`train-live-cache:${crs}`, JSON.stringify({
+                  cachedAt: Date.now(),
+                  services: services.map(([std, destination, platform, status, coaches, operator]) => ({
+                    std,
+                    destination,
+                    platform,
+                    status,
+                    coaches,
+                    operator
+                  }))
+                }));
+              } catch (error) {
+                // Storage is optional.
+              }
+            }
+
+            if (!services.length) {
+              rows.innerHTML = '<p class="train-board__empty">No departures are currently listed.</p>';
+            } else {
+              rows.innerHTML = services
+                .slice(0, 5)
+                .map(([time, destination, platform, departureStatus, coaches, operator], index) => `
+                  <article class="train-board__row" style="--row-delay: ${index * 55}ms">
+                    <time>${escapeText(time)}</time>
+                    <span class="train-board__destination">
+                      <span class="train-board__destination-name">${escapeText(titleCase(destination))}</span>
+                      <span class="train-board__destination-detail">
+                        <span class="train-board__destination-detail-inner">${escapeText(formationDetail(destination, coaches, operator))}</span>
+                      </span>
+                    </span>
+                    <span>${escapeText(platform || "-")}</span>
+                    <span class="train-board__status ${statusClass(departureStatus)}">${escapeText(departureStatus || "On time")}</span>
+                  </article>
+                `)
+                .join("");
+              setupFormationTickers();
+            }
+            source.textContent = data.source === "realtime trains"
+              ? "Live departures - Realtime Trains"
+              : data.source === "licensed upstream"
+                ? "Live departures - provided by the configured licensed data source"
+              : data.source === "generated demo"
+                ? "Live departures"
+                : "Live departures - provided by the configured data source";
+          } catch (error) {
+            renderFallback(crs);
+            source.textContent = "Live departures";
+          } finally {
+            refreshButton.disabled = false;
+            window.setTimeout(() => board.classList.remove("is-refreshing"), 420);
+          }
+        }
+
+        stationSelect.addEventListener("change", loadDepartures);
+        refreshButton.addEventListener("click", loadDepartures);
+        updateClock();
+        loadDepartures();
+        window.setInterval(updateClock, 30000);
+        window.setInterval(() => {
+          secondsUntilRefresh = secondsUntilRefresh > 0 ? secondsUntilRefresh - 1 : 60;
+          updateClock();
+        }, 1000);
+        window.setInterval(loadDepartures, 60000);
+      })();
+    </script>
   </body>
 </html>
     

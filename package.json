@@ -1,0 +1,11 @@
+{
+  "name": "blindedbylite",
+  "private": true,
+  "scripts": {
+    "api:dev": "wrangler dev --cwd api --local --ip 127.0.0.1 --port 8787",
+    "api:deploy": "wrangler deploy --cwd api"
+  },
+  "devDependencies": {
+    "wrangler": "^4.54.0"
+  }
+}
